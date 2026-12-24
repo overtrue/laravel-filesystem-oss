@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    strategy:
+      fail-fast: false
+      matrix:
+        php_version: ['8.3', '8.4', '8.5']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php_version }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Ensure overtrue/flysystem-oss resolves
+        run: |
+          if ! curl -fsSL "https://packagist.org/packages/overtrue/flysystem-oss.json" | grep -q '"version"'; then
+            composer config repositories.flysystem-oss vcs https://github.com/overtrue/flysystem-oss
+          fi
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Pint
+        run: composer check-style
+
+      - name: PHPUnit
+        run: composer test
+
+      - name: Composer Audit
+        run: composer audit

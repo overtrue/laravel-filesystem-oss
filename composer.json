@@ -1,0 +1,61 @@
+{
+    "name": "overtrue/laravel-filesystem-oss",
+    "description": "Alibaba Cloud OSS storage filesystem for Laravel.",
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "overtrue",
+            "email": "i@overtrue.me"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^12.0 || ^13.0",
+        "overtrue/flysystem-oss": "^1.0"
+    },
+    "conflict": {
+        "guzzlehttp/guzzle": ">=7.0.0 <7.19.1 || >=8.0.0 <8.8.1"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5.3 || ^12.0",
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "mockery/mockery": "^1.6.10",
+        "laravel/pint": "^1.20"
+    },
+    "autoload": {
+        "psr-4": {
+            "Overtrue\\LaravelFilesystem\\Oss\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Overtrue\\LaravelFilesystem\\Oss\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Overtrue\\LaravelFilesystem\\Oss\\OssStorageServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "check-style": "vendor/bin/pint --test",
+        "fix-style": "vendor/bin/pint",
+        "test": "vendor/bin/phpunit"
+    },
+    "scripts-descriptions": {
+        "test": "Run all tests.",
+        "check-style": "Run style checks (only dry run - no fixing!).",
+        "fix-style": "Run style checks and fix violations."
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.3.0"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
