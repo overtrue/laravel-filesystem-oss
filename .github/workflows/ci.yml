@@ -62,3 +62,53 @@ jobs:
 
       - name: Composer Audit
         run: composer audit
+
+  consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel_version: ['12.77.0', '13.46.0']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: Resolve a standalone production consumer
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: |
+          consumer_dir="$(mktemp -d)"
+          cd "$consumer_dir"
+          cat > composer.json <<EOF
+          {
+            "name": "ci/oss-consumer",
+            "repositories": [
+              {
+                "type": "path",
+                "url": "$GITHUB_WORKSPACE",
+                "options": {
+                  "symlink": false,
+                  "versions": {
+                    "overtrue/laravel-filesystem-oss": "1.0.1"
+                  }
+                }
+              }
+            ],
+            "require": {
+              "overtrue/laravel-filesystem-oss": "1.0.1",
+              "laravel/framework": "$LARAVEL_VERSION"
+            }
+          }
+          EOF
+          composer update --no-dev --no-interaction --prefer-dist
+          composer check-platform-reqs --no-dev
+          composer show overtrue/flysystem-oss
+          composer show laravel/framework
+          composer audit --no-dev
+          php -r 'require "vendor/autoload.php"; exit(class_exists("Overtrue\\LaravelFilesystem\\Oss\\OssStorageServiceProvider") ? 0 : 1);'
