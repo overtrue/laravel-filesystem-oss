@@ -15,6 +15,14 @@ jobs:
       fail-fast: false
       matrix:
         php_version: ['8.3', '8.4', '8.5']
+        laravel_version: ['^12.77.0', '^13.46.0']
+        include:
+          - php_version: '8.6'
+            laravel_version: '^13.46.0'
+          - php_version: '8.3'
+            laravel_version: '12.77.0'
+          - php_version: '8.3'
+            laravel_version: '13.46.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -33,7 +41,12 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: composer update --with "laravel/framework:${LARAVEL_VERSION}" --no-interaction --prefer-dist
+
+      - name: Check actual PHP platform requirements
+        run: composer check-platform-reqs
 
       - name: Validate composer.json
         run: composer validate --strict
@@ -43,6 +56,9 @@ jobs:
 
       - name: PHPUnit
         run: composer test
+
+      - name: Composer Audit (production)
+        run: composer audit --no-dev
 
       - name: Composer Audit
         run: composer audit
