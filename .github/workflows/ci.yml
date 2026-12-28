@@ -15,6 +15,14 @@ jobs:
       fail-fast: false
       matrix:
         php_version: ['8.3', '8.4', '8.5']
+        laravel_version: ['^12.77.0', '^13.46.0']
+        include:
+          - php_version: '8.6'
+            laravel_version: '^13.46.0'
+          - php_version: '8.3'
+            laravel_version: '12.77.0'
+          - php_version: '8.3'
+            laravel_version: '13.46.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -33,7 +41,12 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: composer update --with "laravel/framework:${LARAVEL_VERSION}" --no-interaction --prefer-dist
+
+      - name: Check actual PHP platform requirements
+        run: composer check-platform-reqs
 
       - name: Validate composer.json
         run: composer validate --strict
@@ -44,5 +57,58 @@ jobs:
       - name: PHPUnit
         run: composer test
 
+      - name: Composer Audit (production)
+        run: composer audit --no-dev
+
       - name: Composer Audit
         run: composer audit
+
+  consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel_version: ['12.77.0', '13.46.0']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: Resolve a standalone production consumer
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: |
+          consumer_dir="$(mktemp -d)"
+          cd "$consumer_dir"
+          cat > composer.json <<EOF
+          {
+            "name": "ci/oss-consumer",
+            "repositories": [
+              {
+                "type": "path",
+                "url": "$GITHUB_WORKSPACE",
+                "options": {
+                  "symlink": false,
+                  "versions": {
+                    "overtrue/laravel-filesystem-oss": "1.0.1"
+                  }
+                }
+              }
+            ],
+            "require": {
+              "overtrue/laravel-filesystem-oss": "1.0.1",
+              "laravel/framework": "$LARAVEL_VERSION"
+            }
+          }
+          EOF
+          composer update --no-dev --no-interaction --prefer-dist
+          composer check-platform-reqs --no-dev
+          composer show overtrue/flysystem-oss
+          composer show laravel/framework
+          composer audit --no-dev
+          php -r 'require "vendor/autoload.php"; exit(class_exists("Overtrue\\LaravelFilesystem\\Oss\\OssStorageServiceProvider") ? 0 : 1);'
