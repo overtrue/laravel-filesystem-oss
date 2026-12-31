@@ -12,7 +12,7 @@
     "require": {
         "php": "^8.3",
         "laravel/framework": "^12.0 || ^13.0",
-        "overtrue/flysystem-oss": "^1.0"
+        "overtrue/flysystem-oss": "^1.0.1"
     },
     "conflict": {
         "guzzlehttp/guzzle": ">=7.0.0 <7.19.1 || >=8.0.0 <8.8.1",
