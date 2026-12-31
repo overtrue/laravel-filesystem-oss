@@ -137,7 +137,29 @@ jobs:
       - name: Install lowest or latest stable dependencies
         env:
           LARAVEL_VERSION: ${{ matrix.laravel_version }}
-        run: composer update --with "laravel/framework:${LARAVEL_VERSION}" --no-interaction --prefer-dist --prefer-stable ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.dependencies }}" = "lowest" ]; then
+            # Test the declared minimum, even if Composer would normally skip it
+            # because of an advisory. Audit remains strict in the latest job.
+            composer config --global policy.advisories.block false
+            rm -f composer.lock
+            composer update --with "laravel/framework:$LARAVEL_VERSION" --no-interaction --prefer-dist --prefer-stable --prefer-lowest
+          else
+            composer update --with "laravel/framework:$LARAVEL_VERSION" --no-interaction --prefer-dist --prefer-stable
+          fi
+
+      - name: Verify declared minimum dependencies
+        if: matrix.dependencies == 'lowest'
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: |
+          if [ "$LARAVEL_VERSION" = "^12.77.0" ]; then
+            laravel=12.77.0; testbench=10.0.0; phpunit=11.5.3
+          else
+            laravel=13.46.0; testbench=11.0.0; phpunit=11.5.50
+          fi
+          php .github/scripts/verify-minimum.php             "laravel/framework=$laravel"             league/flysystem=3.25.1             alibabacloud/oss-v2=0.4.0             "orchestra/testbench=$testbench"             "phpunit/phpunit=$phpunit"             mockery/mockery=1.6.10             laravel/pint=1.20.0
 
       - name: Show resolved versions
         run: |
@@ -153,7 +175,13 @@ jobs:
         run: composer test
 
       - name: Composer Audit
+        if: matrix.dependencies != 'lowest'
         run: composer audit
+
+      - name: Report advisories for declared minimum dependencies
+        if: matrix.dependencies == 'lowest'
+        run: |
+          composer audit || echo "::warning::The declared minimum dependencies have security advisories; see the audit output above."
 
   consumer-latest:
     name: Fresh consumer (latest Laravel, guzzle ${{ matrix.guzzle }})
