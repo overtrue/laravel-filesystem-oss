@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Weekly check that upstream stable releases are still installable.
+    - cron: '23 2 * * 1'
 
 permissions:
   contents: read
@@ -95,13 +98,13 @@ jobs:
                 "options": {
                   "symlink": false,
                   "versions": {
-                    "overtrue/laravel-filesystem-oss": "1.0.1"
+                    "overtrue/laravel-filesystem-oss": "1.0.2"
                   }
                 }
               }
             ],
             "require": {
-              "overtrue/laravel-filesystem-oss": "1.0.1",
+              "overtrue/laravel-filesystem-oss": "1.0.2",
               "laravel/framework": "$LARAVEL_VERSION"
             }
           }
@@ -112,3 +115,97 @@ jobs:
           composer show laravel/framework
           composer audit --no-dev
           php -r 'require "vendor/autoload.php"; exit(class_exists("Overtrue\\LaravelFilesystem\\Oss\\OssStorageServiceProvider") ? 0 : 1);'
+
+  dependencies:
+    name: Laravel ${{ matrix.laravel_version }} ${{ matrix.dependencies }} dependencies
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel_version: ['^12.77.0', '^13.46.0']
+        dependencies: [lowest, latest]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install lowest or latest stable dependencies
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: composer update --with "laravel/framework:${LARAVEL_VERSION}" --no-interaction --prefer-dist --prefer-stable ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
+
+      - name: Show resolved versions
+        run: |
+          composer show overtrue/flysystem-oss | sed -n '1,3p'
+          composer show alibabacloud/oss-v2 | sed -n '1,3p'
+          composer show guzzlehttp/guzzle | sed -n '1,3p'
+          composer show laravel/framework | sed -n '1,3p'
+
+      - name: Check actual PHP platform requirements
+        run: composer check-platform-reqs
+
+      - name: PHPUnit
+        run: composer test
+
+      - name: Composer Audit
+        run: composer audit
+
+  consumer-latest:
+    name: Fresh consumer (latest Laravel, guzzle ${{ matrix.guzzle }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        guzzle: ['*', '^8.0']
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Resolve this package in a fresh project with latest Laravel and Guzzle
+        env:
+          GUZZLE: ${{ matrix.guzzle }}
+        run: |
+          set -euo pipefail
+          consumer_dir="$(mktemp -d)"
+          cd "$consumer_dir"
+          php -r '
+            $repo = ["type" => "path", "url" => getenv("GITHUB_WORKSPACE"), "options" => ["symlink" => false]];
+            $require = ["overtrue/laravel-filesystem-oss" => "*", "laravel/framework" => "*"];
+            if (getenv("GUZZLE") !== "*") { $require["guzzlehttp/guzzle"] = getenv("GUZZLE"); }
+            echo json_encode(["name" => "ci/oss-consumer", "repositories" => [$repo], "require" => $require, "minimum-stability" => "dev", "prefer-stable" => true], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+          ' > composer.json
+          composer update --no-interaction --prefer-dist --prefer-stable
+          composer check-platform-reqs
+          composer show laravel/framework | sed -n '1,3p'
+          composer show overtrue/flysystem-oss | sed -n '1,3p'
+          composer show alibabacloud/oss-v2 | sed -n '1,3p'
+          composer show guzzlehttp/guzzle | sed -n '1,3p'
+          composer audit
+          php -r 'require "vendor/autoload.php"; exit(class_exists("Overtrue\\LaravelFilesystem\\Oss\\OssStorageServiceProvider") ? 0 : 1);'
+
+  upstream-support:
+    name: Required packages allow their latest stable releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Fail if a newer stable release of a required package is excluded by composer.json
+        run: bash .github/scripts/check-upstream-support.sh overtrue/flysystem-oss laravel/framework
