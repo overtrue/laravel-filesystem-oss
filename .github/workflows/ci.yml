@@ -98,13 +98,13 @@ jobs:
                 "options": {
                   "symlink": false,
                   "versions": {
-                    "overtrue/laravel-filesystem-oss": "1.0.2"
+                    "overtrue/laravel-filesystem-oss": "1.0.3"
                   }
                 }
               }
             ],
             "require": {
-              "overtrue/laravel-filesystem-oss": "1.0.2",
+              "overtrue/laravel-filesystem-oss": "1.0.3",
               "laravel/framework": "$LARAVEL_VERSION"
             }
           }
@@ -159,7 +159,7 @@ jobs:
           else
             laravel=13.46.0; testbench=11.0.0; phpunit=11.5.50
           fi
-          php .github/scripts/verify-minimum.php             "laravel/framework=$laravel"             league/flysystem=3.25.1             alibabacloud/oss-v2=0.4.0             "orchestra/testbench=$testbench"             "phpunit/phpunit=$phpunit"             mockery/mockery=1.6.10             laravel/pint=1.20.0
+          php .github/scripts/verify-minimum.php             "laravel/framework=$laravel"             overtrue/flysystem-oss=1.0.3 league/flysystem=3.35.3             alibabacloud/oss-v2=0.4.0             "orchestra/testbench=$testbench"             "phpunit/phpunit=$phpunit"             mockery/mockery=1.6.10             laravel/pint=1.20.0
 
       - name: Show resolved versions
         run: |
